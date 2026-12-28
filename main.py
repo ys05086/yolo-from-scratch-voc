@@ -8,7 +8,7 @@ DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
 print('Using Device:', DEVICE)
 
 # ----------- training settings ------- #
-learning_rate = 0.0001
+learning_rate = 0.00001
 batch_size = 32
 num_training = 50000
 

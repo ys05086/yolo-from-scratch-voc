@@ -77,12 +77,12 @@ class conv_lrelu(torch.nn.Module):
             padding = padding,
             bias = bias
         )
-        # self.bn = torch.nn.BatchNorm2d(out_ch)
+        self.bn = torch.nn.BatchNorm2d(out_ch)
         self.lrelu = torch.nn.LeakyReLU(negative_slope = alpha)
 
     def forward(self, x):
         x = self.conv(x)
-        # x = self.bn(x)
+        x = self.bn(x)
         x = self.lrelu(x)
         return x
 

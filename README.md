@@ -77,7 +77,8 @@ The network, target encoding, loss function and training loop are done. NMS and 
 
 YOLO V1 직접 구현 - PASCAL VOC 2012
 
-객체 검출 모델 YOLOv1을 PyTorch로 처음부터 직접 구현함. 데이터는 PASCAL VOC 2012이고, 코드는 전부 내가 작성함.
+객체 검출 모델 YOLOv1을 PyTorch로 처음부터 직접 구현함. 
+데이터는 PASCAL VOC 2012이고, 코드는 전부 본인이 작성함.
 네트워크, 정답 인코딩, 로스 함수, 학습 루프까지 구현했고, NMS와 mAP 평가는 진행중임.
 
 

@@ -112,7 +112,7 @@ class LoadData: # and Data preprocessing
         else:
             list_ = self.test_data[index]
         gt_tensor = self.make_gt(grid_size, list_, bbox_count, classes)
-        img = self.read_image(index, size)
+        img = self.read_image(index, size, test)
         return img, gt_tensor
 
     def read_xml(self, index: int, size: int):
@@ -262,7 +262,7 @@ class LossFunction(torch.nn.Module):
         B, S, _, _ = pred.shape
 
         g_e = torch.arange(S, dtype = pred.dtype).to(pred.device)
-        grid_x, grid_y = torch.meshgrid(g_e, g_e, indexing = 'ij')
+        grid_x, grid_y = torch.meshgrid(g_e, g_e, indexing = 'xy')
 
         grid_x = grid_x.view(1, S, S, 1)
         grid_y = grid_y.view(1, S, S, 1)
@@ -275,8 +275,8 @@ class LossFunction(torch.nn.Module):
         # to abs coordinate
         ix = (pred_bbox[..., 0] + grid_x) / S
         iy = (pred_bbox[..., 1] + grid_y) / S
-        iw = pred_bbox[..., 2]
-        ih = pred_bbox[..., 3]
+        iw = pred_bbox[..., 2] ** 2
+        ih = pred_bbox[..., 3] ** 2
 
         gx = (gt_bbox[..., 0] + grid_x) / S
         gy = (gt_bbox[..., 1] + grid_y) / S
@@ -351,9 +351,9 @@ class LossFunction(torch.nn.Module):
 
         loss_1 = self.lc * (
                 one_obj * (
-                (gx - ix)**2 + (gy - iy)**2 +
-                (torch.sqrt(gw) - torch.sqrt(torch.clamp(iw, min = 0.0)))**2 +
-                (torch.sqrt(gh) - torch.sqrt(torch.clamp(ih, min=0.0)))**2)
+                49 * ((gx - ix)**2 + (gy - iy) ** 2) +
+                (torch.sqrt(gw) - pred[..., [2, 7]]) ** 2 +
+                (torch.sqrt(gh) - pred[..., [3, 8]]) ** 2)
         ).sum()
 
         loss_2 = ((one_obj + self.ln * one_noobj) *

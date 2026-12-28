@@ -9,6 +9,30 @@ from tqdm import tqdm
 import sys
 import torch.nn.functional as F
 
+class_colormap = {
+    "0":[0,0,0], #back ground
+    "1":[0,0,128], #aero plane
+    "2":[0,128,0], #Bicycle
+    "3":[0,128,128], # Bird
+    "4":[128,0,0], #Boat
+    "5":[128,0,128], #Bottle
+    "6":[128,128,0], #Bus
+    "7":[128,128,128], #Car
+    "8":[0,0,64], #Cat
+    "9":[0,0,192], #Chair
+    "10":[0,128,64], #Cow
+    "11":[0,128,192], #Dining Table
+    "12":[128,0,64], #Dog
+    "13":[128,0,192], #Horse
+    "14":[128,128,64], #Motorbike
+    "15":[128,128,192], #Person
+    "16":[0,64,0], #Potted Plant
+    "17":[0,64,128], #Sheep
+    "18":[0,192,0], #Sofa
+    "19":[0,192,128], #Train
+    "20":[128,64,0], #TV/Monitor
+}
+
 # def data_augmentation
 
 class LoadData: # and Data preprocessing
@@ -66,7 +90,7 @@ class LoadData: # and Data preprocessing
             gt[grid_j, grid_i, 2] = list_[4] / size
             gt[grid_j, grid_i, 3] = list_[5] / size
             gt[grid_j, grid_i, 4] = 1 # confidence
-            gt[:, :, 5 :] = self.index_to_onehot(list_[6], grid_size, grid_i, grid_j, classes)
+            gt[:, :, 5:] = self.index_to_onehot(list_[6], grid_size, grid_i, grid_j, classes)
 
         return gt
 
@@ -81,9 +105,6 @@ class LoadData: # and Data preprocessing
         onehot = np.zeros((grid_size, grid_size, classes), dtype = np.float32)
         onehot[grid_j, grid_i, index] = 1
         return onehot
-
-    def to_abs(self, value, size, grid_size):
-        return value * grid_size // size
 
     def return_img_gt(self, index: int, grid_size: int, size: int, bbox_count: int = 2, classes: int = 20, test: bool = False):
         if not test:
@@ -114,7 +135,12 @@ class LoadData: # and Data preprocessing
         for object in root.iter('object'):
             class_ = object.find('name').text
             x_min = int(object.find('bndbox').findtext('xmin'))
-            y_min = int(object.find('bndbox').findtext('ymin'))
+            y_min = object.find('bndbox').findtext('ymin')
+            try:
+                y_min = int(y_min)
+            except:
+                print(name)
+            # y_min = int(object.find('bndbox').findtext('ymin'))
             x_max = int(object.find('bndbox').findtext('xmax'))
             y_max = int(object.find('bndbox').findtext('ymax'))
             x_mid = (x_max + x_min) * lambda_w / 2
@@ -233,7 +259,7 @@ class LossFunction(torch.nn.Module):
         self.size = size
 
     def to_abs_coord(self, pred, gt):
-        B, S = pred.shape[0], pred.shape[1]
+        B, S, _, _ = pred.shape
 
         g_e = torch.arange(S, dtype = pred.dtype).to(pred.device)
         grid_x, grid_y = torch.meshgrid(g_e, g_e, indexing = 'ij')
@@ -307,6 +333,7 @@ class LossFunction(torch.nn.Module):
         gw = gw.expand_as(iw)
         gh = gh.expand_as(ih)
 
+        # confidence predection
         obj_cell = gt[..., 4].unsqueeze(-1).to(pred.dtype)
         one_obj = iou_tensor.argmax(dim = -1)
         resp = F.one_hot(one_obj, num_classes = self.bbox).to(pred.dtype).to(pred.device)
@@ -314,10 +341,13 @@ class LossFunction(torch.nn.Module):
         one_obj = obj_cell * resp
         one_noobj = (1 - obj_cell).expand_as(one_obj)
 
+        pred_conf = torch.cat((pred[..., 4:5], pred[..., 9:10]), dim = -1)
+        # pred_conf = torch.sigmoid(pred_conf)
+
         # class prediction
         pred_cls = pred[..., self.bbox * 5: self.bbox * 5 + self.classes] # [B, S, S, C]
-        gt_cls = gt[..., self.bbox * 5: self.bbox * 5 + self.classes]
-
+        gt_cls = gt[..., 5: 5 + self.classes]
+        # pred_cls = torch.sigmoid(pred_cls)
 
         loss_1 = self.lc * (
                 one_obj * (
@@ -327,16 +357,17 @@ class LossFunction(torch.nn.Module):
         ).sum()
 
         loss_2 = ((one_obj + self.ln * one_noobj) *
-                  ((torch.cat((pred[..., 4:5], pred[..., 9:10]), dim = -1) - iou_tensor.detach())**2)
+                  ((pred_conf - iou_tensor.detach())**2)
                   ).sum()
 
         loss_3 = (obj_cell * ((pred_cls - gt_cls)**2)).sum()
 
         loss = loss_1 + loss_2 + loss_3
-        return loss
+        return loss, loss_1, loss_2, loss_3
 
 # image visualisation and show bbox
 # def visualize(img, pred, gt):
+#
 
 # for saving
 class Tee:
